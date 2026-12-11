@@ -1,0 +1,12 @@
+# Binaries
+llm-bench
+llm-bench.exe
+*.exe
+
+# Generated reports
+llm-bench-report-*.html
+
+# Go build artifacts
+*.obj
+*.out
+coverage*

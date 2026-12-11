@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Inference Benchmark — {{.Report.Model}}</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --bg-elev: #121826;
+    --bg-card: #161e2e;
+    --bg-hover: #1c263b;
+    --border: #253149;
+    --text: #e6edf7;
+    --text-muted: #93a4c3;
+    --text-dim: #6c7d9e;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --accent-3: #34d399;
+    --accent-4: #fbbf24;
+    --accent-5: #f472b6;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --ok-fg: #34d399;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --warn-fg: #fbbf24;
+    --err-bg: rgba(248, 113, 113, 0.15);
+    --err-fg: #f87171;
+    --muted-bg: rgba(148, 163, 184, 0.14);
+    --muted-fg: #94a3b8;
+    --grid: rgba(148, 163, 184, 0.14);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --radius: 12px;
+    --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fb;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-hover: #f0f4fa;
+    --border: #dce3f0;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #64748b;
+    --accent: #0284c7;
+    --accent-2: #4f46e5;
+    --accent-3: #059669;
+    --accent-4: #d97706;
+    --accent-5: #db2777;
+    --ok-bg: rgba(5, 150, 105, 0.12);
+    --ok-fg: #047857;
+    --warn-bg: rgba(217, 119, 6, 0.12);
+    --warn-fg: #b45309;
+    --err-bg: rgba(220, 38, 38, 0.12);
+    --err-fg: #b91c1c;
+    --muted-bg: rgba(100, 116, 139, 0.12);
+    --muted-fg: #475569;
+    --grid: rgba(15, 23, 42, 0.10);
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 24px 64px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .title-block h1 {
+    margin: 0 0 6px 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .model-pill {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+  }
+  .meta-line {
+    color: var(--text-muted);
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .meta-line code {
+    font-family: var(--mono);
+    color: var(--text);
+    background: var(--bg-card);
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button.btn {
+    appearance: none;
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button.btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+  button.btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .banner-warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-fg);
+    color: var(--warn-fg);
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-weight: 500;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 1150px) {
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  section {
+    margin-bottom: 30px;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 600px) {
+    .chart-grid { grid-template-columns: 1fr; }
+  }
+  .chart-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px 14px;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .chart-card.full-width {
+    grid-column: 1 / -1;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .chart-title {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .chart-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  svg.chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+  .chart-empty {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: var(--bg-elev);
+    color: var(--text);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: var(--shadow);
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.1s;
+    max-width: 280px;
+  }
+  .tooltip strong { color: var(--accent); }
+  .table-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-x: auto;
+    box-shadow: var(--shadow);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+  }
+  th {
+    background: var(--bg-elev);
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    position: sticky;
+    top: 0;
+  }
+  th:first-child, td:first-child,
+  th.left, td.left {
+    text-align: left;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--bg-hover); }
+  tr.row-muted td { color: var(--text-dim); }
+  .num { font-family: var(--mono); }
+  .sub-val {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .badge-err { background: var(--err-bg); color: var(--err-fg); }
+  .badge-muted { background: var(--muted-bg); color: var(--muted-fg); }
+  .cat-pill {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .cat-short { background: rgba(52, 211, 153, 0.14); color: var(--accent-3); }
+  .cat-medium { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+  .cat-long { background: rgba(129, 140, 248, 0.16); color: var(--accent-2); }
+  .bar-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+    min-width: 120px;
+  }
+  .bar-track {
+    width: 64px;
+    height: 7px;
+    background: var(--grid);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent-3);
+  }
+  .err-detail {
+    white-space: normal;
+    max-width: 420px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  details {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  summary {
+    padding: 12px 16px;
+    cursor: pointer;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { background: var(--bg-hover); }
+  .details-body {
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .env-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .info-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .info-box h3 {
+    margin: 0 0 10px 0;
+    font-size: 13.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .kv-list {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    font-size: 12.5px;
+  }
+  .kv-list dt { color: var(--text-muted); }
+  .kv-list dd { margin: 0; font-family: var(--mono); word-break: break-all; }
+  .def-list {
+    margin: 0;
+    padding-left: 16px;
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+  .def-list li { margin-bottom: 6px; }
+  .def-list strong { color: var(--text); }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--accent);
+    color: #0b0f17;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  @media print {
+    :root, [data-theme="dark"] {
+      --bg: #ffffff; --bg-elev: #f8fafc; --bg-card: #ffffff;
+      --border: #cbd5e1; --text: #0f172a; --text-muted: #475569; --text-dim: #64748b;
+      --grid: #e2e8f0; --shadow: none;
+    }
+    .actions { display: none; }
+    .container { padding: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title-block">
+      <h1>
+        Local LLM Inference Benchmark
+        <span class="model-pill">{{.Report.Model}}</span>
+      </h1>
+      <div class="meta-line">
+        <span>Endpoint: <code>{{.Report.Endpoint}}</code></span>
+        <span>Generated: <code>{{.Report.GeneratedAt.Format "2006-01-02 15:04:05 MST"}}</code></span>
+        <span>Duration: <code>{{fmtFloat1 .Report.DurationSeconds}}s</code></span>
+        {{if .Report.ServerHeader}}<span>Server: <code>{{.Report.ServerHeader}}</code></span>{{end}}
+        {{if gt .Report.ServerMaxContext 0}}<span>Detected n_ctx: <code>{{fmtInt .Report.ServerMaxContext}}</code></span>{{end}}
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btn-theme" type="button">Toggle Theme</button>
+      <button class="btn" id="btn-json" type="button">Export JSON</button>
+      <button class="btn" id="btn-md" type="button">Copy Markdown</button>
+      <button class="btn" id="btn-print" type="button">Print / PDF</button>
+    </div>
+  </header>
+
+  {{if .Report.Interrupted}}
+  <div class="banner-warn">
+    Benchmark was interrupted before completing all scenarios. Completed results are preserved below.
+  </div>
+  {{end}}
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Baseline TTFT ({{if .Report.KPIs.BaselineContextLabel}}{{.Report.KPIs.BaselineContextLabel}}{{else}}—{{end}})</div>
+      <div class="kpi-value">{{fmtDuration .Report.KPIs.BaselineTTFTMS}}</div>
+      <div class="kpi-sub">Mean time to first token</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Peak Decode Speed</div>
+      <div class="kpi-value">{{if gt .Report.KPIs.PeakDecodeTPS 0.0}}{{fmtFloat1 .Report.KPIs.PeakDecodeTPS}} <span style="font-size:13px;font-weight:500;color:var(--text-muted)">tok/s</span>{{else}}—{{end}}</div>
+      <div class="kpi-sub">{{if .Report.KPIs.PeakDecodeScenario}}Per-request @ {{.Report.KPIs.PeakDecodeScenario}}{{else}}No successful runs{{end}}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Peak Prefill Speed</div>
+      <div class="kpi-value">{{if gt .Report.KPIs.PeakPrefillTPS 0.0}}{{fmtToks .Report.KPIs.PeakPrefillTPS}} <span style="font-size:13px;font-weight:500;color:var(--text-muted)">tok/s</span>{{else}}—{{end}}</div>
+      <div class="kpi-sub">{{if .Report.KPIs.PeakPrefillScenario}}Prompt processing @ {{.Report.KPIs.PeakPrefillScenario}}{{else}}—{{end}}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Peak Aggregate Output</div>
+      <div class="kpi-value">{{if gt .Report.KPIs.PeakAggregateTPS 0.0}}{{fmtFloat1 .Report.KPIs.PeakAggregateTPS}} <span style="font-size:13px;font-weight:500;color:var(--text-muted)">tok/s</span>{{else}}—{{end}}</div>
+      <div class="kpi-sub">{{if .Report.KPIs.PeakAggregateScenario}}System throughput @ {{.Report.KPIs.PeakAggregateScenario}}{{else}}—{{end}}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Max Verified Context</div>
+      <div class="kpi-value">{{if .Report.KPIs.MaxVerifiedContextLabel}}{{.Report.KPIs.MaxVerifiedContextLabel}}{{else}}None{{end}}</div>
+      <div class="kpi-sub">{{if gt .Report.KPIs.MaxVerifiedContextTokens 0}}{{fmtInt .Report.KPIs.MaxVerifiedContextTokens}} target tokens{{else}}All tiers failed{{end}}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Success Rate</div>
+      <div class="kpi-value">{{fmtPct .Report.KPIs.OverallSuccessRate}}</div>
+      <div class="kpi-sub">{{.Report.KPIs.SuccessfulRequests}} / {{.Report.KPIs.TotalRequests}} measured requests</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Performance Visualizations</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn" id="btn-ttft-scale" type="button" title="Toggle Linear / Logarithmic Y axis for TTFT">TTFT Axis: Linear</button>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Time To First Token (TTFT) vs Context Length</div>
+            <div class="chart-subtitle">Mean TTFT across context tiers (lower is better)</div>
+          </div>
+        </div>
+        <div id="chart-ttft"></div>
+        <div class="chart-legend" id="legend-ttft"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Decode Speed (tok/s) vs Context Length</div>
+            <div class="chart-subtitle">Per-request generation speed (higher is better)</div>
+          </div>
+        </div>
+        <div id="chart-decode"></div>
+        <div class="chart-legend" id="legend-decode"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Prefill / Prompt Processing Speed (tok/s)</div>
+            <div class="chart-subtitle">Prompt tokens / TTFT across context tiers (higher is better)</div>
+          </div>
+        </div>
+        <div id="chart-prefill"></div>
+        <div class="chart-legend" id="legend-prefill"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Inter-Token Latency (ITL) Percentiles &amp; Max Stall</div>
+            <div class="chart-subtitle">P50, P95, P99 ITL and worst single-token stall (ms, lower is better)</div>
+          </div>
+        </div>
+        <div id="chart-itl"></div>
+        <div class="chart-legend" id="legend-itl"></div>
+      </div>
+
+      {{if .MultiConc}}
+      <div class="chart-card full-width">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Concurrency Scaling — Aggregate Output Throughput (tok/s)</div>
+            <div class="chart-subtitle">Total output tokens/s delivered across concurrent workers per context tier</div>
+          </div>
+        </div>
+        <div id="chart-concurrency"></div>
+        <div class="chart-legend" id="legend-concurrency"></div>
+      </div>
+      {{end}}
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Detailed Benchmark Matrix</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Context</th>
+            <th>Conc.</th>
+            <th class="left">Status</th>
+            <th>Prompt Toks</th>
+            <th>Out Toks</th>
+            <th>TTFT Mean<span class="sub-val">P50 / P95</span></th>
+            <th>Prefill<span class="sub-val">tok/s</span></th>
+            <th>Decode Mean<span class="sub-val">P50 tok/s</span></th>
+            <th>Agg. Out<span class="sub-val">tok/s</span></th>
+            <th>ITL Mean<span class="sub-val">P95 / Stall</span></th>
+            <th>E2E Mean</th>
+            {{if .HasServerTPS}}<th>Server TPS<span class="sub-val">Prefill / Decode</span></th>{{end}}
+            <th>OK / Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Report.Scenarios}}
+          <tr class="{{if eq .SuccessfulRequests 0}}row-muted{{end}}">
+            <td>
+              <strong>{{.ContextLabel}}</strong>
+              <span class="cat-pill {{categoryPill .ContextCategory}}">{{.ContextCategory}}</span>
+            </td>
+            <td class="num">{{.Concurrency}}</td>
+            <td class="left">
+              <span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span>
+              {{if and .StatusDetail (ne .Status "ok")}}
+              <div class="err-detail">{{.StatusDetail}}</div>
+              {{end}}
+            </td>
+            {{if gt .SuccessfulRequests 0}}
+            <td class="num">{{fmtToks .AvgPromptTokens}}<span class="sub-val">target {{fmtInt .TargetContextTokens}}</span></td>
+            <td class="num">{{fmtFloat1 .AvgCompletionTokens}}</td>
+            <td class="num"><strong>{{fmtDuration .TTFT.Mean}}</strong><span class="sub-val">{{fmtDuration .TTFT.P50}} / {{fmtDuration .TTFT.P95}}</span></td>
+            <td class="num">{{fmtToks .PrefillTPS.Mean}}</td>
+            <td class="num"><strong>{{fmtFloat1 .DecodeTPS.Mean}}</strong><span class="sub-val">{{fmtFloat1 .DecodeTPS.P50}}</span></td>
+            <td class="num">{{fmtFloat1 .AggregateOutputTPS}}</td>
+            <td class="num">{{fmtDuration .ITL.Mean}}<span class="sub-val">{{fmtDuration .ITL.P95}} / {{fmtDuration .MaxStallMS}}</span></td>
+            <td class="num">{{fmtDuration .E2E.Mean}}</td>
+            {{if $.HasServerTPS}}
+            <td class="num">{{if gt .ServerDecodeTPS 0.0}}{{fmtToks .ServerPrefillTPS}} / {{fmtFloat1 .ServerDecodeTPS}}{{else}}—{{end}}</td>
+            {{end}}
+            <td class="num">{{.SuccessfulRequests}} / {{.TotalRequests}}</td>
+            {{else}}
+            <td class="num">—<span class="sub-val">target {{fmtInt .TargetContextTokens}}</span></td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            {{if $.HasServerTPS}}<td class="num">—</td>{{end}}
+            <td class="num">{{.SuccessfulRequests}} / {{.TotalRequests}}</td>
+            {{end}}
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {{if .HasScaling}}
+  <section>
+    <div class="section-head">
+      <h2>Context Scaling Efficiency</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Context</th>
+            <th>Conc.</th>
+            <th>Actual Prompt Toks</th>
+            <th>TTFT Mean</th>
+            <th>TTFT vs Baseline</th>
+            <th>Decode tok/s</th>
+            <th>Decode Retention</th>
+            <th>Prefill tok/s</th>
+            <th>Prefill Retention</th>
+            <th>Req / sec</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Report.Scenarios}}
+          {{if gt .SuccessfulRequests 0}}
+          <tr>
+            <td><strong>{{.ContextLabel}}</strong> <span class="cat-pill {{categoryPill .ContextCategory}}">{{.ContextCategory}}</span></td>
+            <td class="num">{{.Concurrency}}</td>
+            <td class="num">{{fmtToks .AvgPromptTokens}}</td>
+            <td class="num">{{fmtDuration .TTFT.Mean}}</td>
+            <td class="num">{{fmtScale .TTFTScaleVsBaseline}}</td>
+            <td class="num">{{fmtFloat1 .DecodeTPS.Mean}}</td>
+            <td class="num">
+              <div class="bar-cell">
+                <div class="bar-track"><div class="bar-fill" style="width:{{fmtFloat1 (clampPct .DecodeRetentionPct)}}%"></div></div>
+                <span>{{fmtPct .DecodeRetentionPct}}</span>
+              </div>
+            </td>
+            <td class="num">{{fmtToks .PrefillTPS.Mean}}</td>
+            <td class="num">{{fmtPct .PrefillRetentionPct}}</td>
+            <td class="num">{{fmtFloat2 .RequestsPerSecond}}</td>
+          </tr>
+          {{end}}
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  <section>
+    <div class="section-head">
+      <h2>Per-Request Raw Traces</h2>
+    </div>
+    {{range .Report.Scenarios}}
+    {{if gt (len .Requests) 0}}
+    <details>
+      <summary>
+        <span>{{.ContextLabel}} ({{.ContextCategory}}) — Concurrency {{.Concurrency}}</span>
+        <span>
+          <span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span>
+          <span style="margin-left:8px;color:var(--text-muted);font-size:12px;">{{.SuccessfulRequests}}/{{.TotalRequests}} succeeded</span>
+        </span>
+      </summary>
+      <div class="details-body">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Worker</th>
+              <th class="left">Outcome</th>
+              <th>Prompt Tok</th>
+              <th>Out Tok</th>
+              <th>TTFT</th>
+              <th>First Content</th>
+              <th>Prefill tok/s</th>
+              <th>Decode tok/s</th>
+              <th>Mean ITL</th>
+              <th>Max Stall</th>
+              <th>E2E</th>
+              <th class="left">Finish / Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Requests}}
+            <tr>
+              <td class="num">{{.Index}}</td>
+              <td class="num">W{{.WorkerID}}</td>
+              <td class="left">{{if .Success}}<span class="badge badge-ok">HTTP {{.HTTPStatus}}</span>{{else}}<span class="badge badge-err">{{if gt .HTTPStatus 0}}HTTP {{.HTTPStatus}}{{else}}Failed{{end}}</span>{{end}}</td>
+              <td class="num">{{fmtInt .PromptTokens}}</td>
+              <td class="num">{{fmtInt .CompletionTokens}}{{if not .CompletionTokensExact}}<span class="sub-val">est</span>{{end}}</td>
+              <td class="num">{{fmtDuration .TTFTMS}}</td>
+              <td class="num">{{fmtDuration .TimeToFirstContentMS}}</td>
+              <td class="num">{{if gt .PrefillTPS 0.0}}{{fmtToks .PrefillTPS}}{{else}}—{{end}}</td>
+              <td class="num">{{if gt .DecodeTPS 0.0}}{{fmtFloat1 .DecodeTPS}}{{else}}—{{end}}</td>
+              <td class="num">{{fmtDuration .MeanITLMS}}</td>
+              <td class="num">{{fmtDuration .MaxStallMS}}</td>
+              <td class="num">{{fmtDuration .E2EMS}}</td>
+              <td class="left">{{if .Success}}{{.FinishReason}}{{else}}<span class="err-detail">{{.Error}}</span>{{end}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {{end}}
+    {{end}}
+  </section>
+
+  <section class="env-grid">
+    <div class="info-box">
+      <h3>Run Configuration &amp; Environment</h3>
+      <dl class="kv-list">
+        <dt>Contexts</dt><dd>{{joinStrings .Report.ConfigSummary.Contexts}}</dd>
+        <dt>Concurrency</dt><dd>{{joinInts .Report.ConfigSummary.Concurrency}}</dd>
+        <dt>Max Output Tokens</dt><dd>{{.Report.ConfigSummary.MaxTokens}}</dd>
+        <dt>Iterations / Warmup</dt><dd>{{.Report.ConfigSummary.Iterations}} / {{.Report.ConfigSummary.Warmup}}</dd>
+        <dt>Temperature</dt><dd>{{fmtFloat2 .Report.ConfigSummary.Temperature}}</dd>
+        <dt>Request Timeout</dt><dd>{{.Report.ConfigSummary.Timeout}}</dd>
+        <dt>KV Prefix Cache</dt><dd>{{if .Report.ConfigSummary.AllowCache}}Allowed (shared prefix){{else}}Bypassed (unique nonce per request){{end}}</dd>
+        <dt>Tokenizer Ratio</dt><dd>{{fmtFloat2 .Report.CharsPerToken}} chars/tok ({{if .Report.TokenizerCalibrated}}calibrated via /tokenize{{else}}default estimate{{end}})</dd>
+        {{if gt .Report.ServerTotalSlots 0}}<dt>Server Slots</dt><dd>{{.Report.ServerTotalSlots}}</dd>{{end}}
+        <dt>Client Machine</dt><dd>{{.Report.ClientOS}}/{{.Report.ClientArch}} ({{.Report.ClientCPUs}} CPUs, {{.Report.GoVersion}})</dd>
+      </dl>
+    </div>
+    <div class="info-box">
+      <h3>Metric Definitions</h3>
+      <ul class="def-list">
+        <li><strong>TTFT (Time To First Token):</strong> Elapsed time from HTTP request send to arrival of the first non-empty output token chunk (including <code>reasoning_content</code> for thinking models).</li>
+        <li><strong>Decode Speed (tok/s):</strong> Per-request generation speed computed as <code>(output_tokens - 1) / (t_last_token - t_first_token)</code>, excluding the first token accounted for by TTFT.</li>
+        <li><strong>Prefill Speed (tok/s):</strong> Effective prompt ingestion speed computed as <code>prompt_tokens / TTFT</code>.</li>
+        <li><strong>ITL / TPOT &amp; Max Stall (ms):</strong> Inter-token latency distribution between consecutive SSE token chunks; Max Stall captures the worst single pause.</li>
+        <li><strong>Aggregate Output Throughput (tok/s):</strong> Total completion tokens across all requests in a scenario divided by total wave wall-clock time.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const REPORT = {{.ReportJSON}};
+
+(function () {
+  const COLORS = ["#38bdf8", "#818cf8", "#34d399", "#fbbf24", "#f472b6", "#fb7185", "#2dd4bf"];
+  let ttftLogScale = false;
+
+  const tooltip = document.getElementById("tooltip");
+  const toast = document.getElementById("toast");
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.style.opacity = "1";
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { toast.style.opacity = "0"; }, 2200);
+  }
+
+  function fmtMS(ms) {
+    if (!ms || ms <= 0) return "—";
+    if (ms >= 60000) {
+      const m = Math.floor(ms / 60000);
+      const s = (ms - m * 60000) / 1000;
+      return m + "m " + s.toFixed(1) + "s";
+    }
+    if (ms >= 1000) return (ms / 1000).toFixed(2) + "s";
+    if (ms >= 10) return ms.toFixed(1) + "ms";
+    return ms.toFixed(2) + "ms";
+  }
+
+  function fmtNum(n, digits) {
+    if (n === null || n === undefined || isNaN(n)) return "—";
+    return Number(n).toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  }
+
+  function showTip(evt, html) {
+    tooltip.innerHTML = html;
+    tooltip.style.opacity = "1";
+    moveTip(evt);
+  }
+  function moveTip(evt) {
+    const pad = 14;
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    const rect = tooltip.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+    tooltip.style.left = Math.max(8, x) + "px";
+    tooltip.style.top = Math.max(8, y) + "px";
+  }
+  function hideTip() {
+    tooltip.style.opacity = "0";
+  }
+
+  function svgEl(tag, attrs, text) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      el.setAttribute(k, String(v));
+    }
+    if (text !== undefined) el.textContent = String(text);
+    return el;
+  }
+
+  const contexts = [];
+  const ctxMap = new Map();
+  const concs = [];
+  const scenarios = REPORT.scenarios || [];
+  for (const s of scenarios) {
+    if (!ctxMap.has(s.context_label)) {
+      ctxMap.set(s.context_label, s.target_context_tokens);
+      contexts.push(s.context_label);
+    }
+    if (!concs.includes(s.concurrency)) concs.push(s.concurrency);
+  }
+
+  function findScenario(ctxLabel, conc) {
+    return scenarios.find(s => s.context_label === ctxLabel && s.concurrency === conc && s.successful_requests > 0);
+  }
+
+  function setLegend(id, items) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = "";
+    for (const item of items) {
+      const span = document.createElement("span");
+      span.className = "legend-item";
+      span.innerHTML = `<span class="legend-dot" style="background:${item.color}"></span>${item.label}`;
+      el.appendChild(span);
+    }
+  }
+
+  function renderGroupedBarChart(containerId, legendId, opts) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = "";
+
+    const series = opts.series;
+    const labels = opts.labels;
+    let maxVal = 0;
+    let minPos = Infinity;
+    for (const sr of series) {
+      for (const pt of sr.values) {
+        if (pt && pt.val > 0) {
+          if (pt.val > maxVal) maxVal = pt.val;
+          if (pt.val < minPos) minPos = pt.val;
+        }
+      }
+    }
+    if (maxVal <= 0) {
+      container.innerHTML = '<div class="chart-empty">No successful measurements to plot.</div>';
+      return;
+    }
+
+    const W = 560, H = 250;
+    const m = { top: 18, right: 16, bottom: 34, left: 66 };
+    const pw = W - m.left - m.right;
+    const ph = H - m.top - m.bottom;
+
+    const useLog = !!opts.logScale && maxVal / Math.max(minPos, 1) > 4;
+    const logMin = useLog ? Math.floor(Math.log10(Math.max(minPos * 0.5, 1))) : 0;
+    const logMax = useLog ? Math.ceil(Math.log10(maxVal * 1.25)) : 1;
+    const yMax = maxVal * 1.15;
+
+    function yPos(v) {
+      if (v <= 0) return m.top + ph;
+      if (useLog) {
+        const lv = Math.log10(v);
+        const t = (lv - logMin) / Math.max(logMax - logMin, 1);
+        return m.top + ph - Math.max(0, Math.min(1, t)) * ph;
+      }
+      return m.top + ph - (v / yMax) * ph;
+    }
+
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg" });
+
+    // Gridlines
+    const ticks = [];
+    if (useLog) {
+      for (let p = logMin; p <= logMax; p++) ticks.push(Math.pow(10, p));
+    } else {
+      for (let i = 0; i <= 4; i++) ticks.push((yMax * i) / 4);
+    }
+    for (const tv of ticks) {
+      const y = yPos(tv);
+      svg.appendChild(svgEl("line", { x1: m.left, y1: y, x2: W - m.right, y2: y, stroke: "var(--grid)", "stroke-width": 1 }));
+      svg.appendChild(svgEl("text", {
+        x: m.left - 8, y: y + 4, "text-anchor": "end", fill: "var(--text-dim)", "font-size": 11, "font-family": "var(--mono)"
+      }, opts.formatTick(tv)));
+    }
+
+    const groupW = pw / Math.max(labels.length, 1);
+    const barPad = Math.min(16, groupW * 0.16);
+    const availW = Math.max(12, groupW - barPad * 2);
+    const barW = Math.min(38, Math.max(8, (availW - (series.length - 1) * 4) / series.length));
+    const totalBarsW = barW * series.length + (series.length - 1) * 4;
+
+    labels.forEach((lbl, li) => {
+      const gx = m.left + li * groupW + (groupW - totalBarsW) / 2;
+      svg.appendChild(svgEl("text", {
+        x: m.left + li * groupW + groupW / 2, y: H - 10, "text-anchor": "middle",
+        fill: "var(--text-muted)", "font-size": 12, "font-weight": 600
+      }, lbl));
+
+      series.forEach((sr, si) => {
+        const pt = sr.values[li];
+        const bx = gx + si * (barW + 4);
+        if (!pt || pt.val <= 0) {
+          svg.appendChild(svgEl("text", {
+            x: bx + barW / 2, y: m.top + ph - 6, "text-anchor": "middle",
+            fill: "var(--text-dim)", "font-size": 10
+          }, "×"));
+          return;
+        }
+        const y = yPos(pt.val);
+        const bh = Math.max(2, m.top + ph - y);
+        const rect = svgEl("rect", {
+          x: bx, y: y, width: barW, height: bh, rx: 4,
+          fill: sr.color, opacity: 0.9, style: "cursor:pointer"
+        });
+        rect.addEventListener("mouseenter", e => {
+          rect.setAttribute("opacity", "1");
+          showTip(e, pt.tip);
+        });
+        rect.addEventListener("mousemove", moveTip);
+        rect.addEventListener("mouseleave", () => {
+          rect.setAttribute("opacity", "0.9");
+          hideTip();
+        });
+        svg.appendChild(rect);
+      });
+    });
+
+    container.appendChild(svg);
+    setLegend(legendId, series.map(s => ({ label: s.label, color: s.color })));
+  }
+
+  function renderLineChart(containerId, legendId, opts) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = "";
+
+    const series = opts.series;
+    const labels = opts.labels;
+    let maxVal = 0;
+    for (const sr of series) {
+      for (const pt of sr.values) {
+        if (pt && pt.val > maxVal) maxVal = pt.val;
+      }
+    }
+    if (maxVal <= 0) {
+      container.innerHTML = '<div class="chart-empty">No successful measurements to plot.</div>';
+      return;
+    }
+
+    const W = 560, H = 250;
+    const m = { top: 18, right: 20, bottom: 34, left: 66 };
+    const pw = W - m.left - m.right;
+    const ph = H - m.top - m.bottom;
+    const yMax = maxVal * 1.15;
+
+    function xPos(i) {
+      if (labels.length <= 1) return m.left + pw / 2;
+      return m.left + (i / (labels.length - 1)) * pw;
+    }
+    function yPos(v) {
+      return m.top + ph - (v / yMax) * ph;
+    }
+
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg" });
+    for (let i = 0; i <= 4; i++) {
+      const tv = (yMax * i) / 4;
+      const y = yPos(tv);
+      svg.appendChild(svgEl("line", { x1: m.left, y1: y, x2: W - m.right, y2: y, stroke: "var(--grid)", "stroke-width": 1 }));
+      svg.appendChild(svgEl("text", {
+        x: m.left - 8, y: y + 4, "text-anchor": "end", fill: "var(--text-dim)", "font-size": 11, "font-family": "var(--mono)"
+      }, opts.formatTick(tv)));
+    }
+    labels.forEach((lbl, i) => {
+      svg.appendChild(svgEl("text", {
+        x: xPos(i), y: H - 10, "text-anchor": "middle",
+        fill: "var(--text-muted)", "font-size": 12, "font-weight": 600
+      }, lbl));
+    });
+
+    series.forEach(sr => {
+      const pts = [];
+      sr.values.forEach((pt, i) => {
+        if (pt && pt.val > 0) pts.push({ x: xPos(i), y: yPos(pt.val), pt });
+      });
+      if (pts.length > 1) {
+        const d = pts.map((p, idx) => (idx === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" ");
+        svg.appendChild(svgEl("path", { d, fill: "none", stroke: sr.color, "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+      }
+      pts.forEach(p => {
+        const circle = svgEl("circle", { cx: p.x, cy: p.y, r: 5, fill: sr.color, stroke: "var(--bg-card)", "stroke-width": 2, style: "cursor:pointer" });
+        circle.addEventListener("mouseenter", e => { circle.setAttribute("r", "7"); showTip(e, p.pt.tip); });
+        circle.addEventListener("mousemove", moveTip);
+        circle.addEventListener("mouseleave", () => { circle.setAttribute("r", "5"); hideTip(); });
+        svg.appendChild(circle);
+      });
+    });
+
+    container.appendChild(svg);
+    setLegend(legendId, series.map(s => ({ label: s.label, color: s.color })));
+  }
+
+  function renderAllCharts() {
+    // 1. TTFT vs Context
+    const ttftSeries = concs.map((c, idx) => ({
+      label: "Concurrency " + c,
+      color: COLORS[idx % COLORS.length],
+      values: contexts.map(ctx => {
+        const sc = findScenario(ctx, c);
+        if (!sc) return null;
+        return {
+          val: sc.ttft_ms.mean,
+          tip: `<strong>${ctx} @ C=${c}</strong><br>Mean TTFT: ${fmtMS(sc.ttft_ms.mean)}<br>P50: ${fmtMS(sc.ttft_ms.p50)} · P95: ${fmtMS(sc.ttft_ms.p95)}<br>Prompt: ${fmtNum(sc.avg_prompt_tokens, 0)} tok`
+        };
+      })
+    }));
+    renderGroupedBarChart("chart-ttft", "legend-ttft", {
+      labels: contexts,
+      series: ttftSeries,
+      logScale: ttftLogScale,
+      formatTick: v => v <= 0 ? "0" : fmtMS(v)
+    });
+
+    // 2. Decode Speed vs Context
+    const decodeSeries = concs.map((c, idx) => ({
+      label: "Concurrency " + c,
+      color: COLORS[idx % COLORS.length],
+      values: contexts.map(ctx => {
+        const sc = findScenario(ctx, c);
+        if (!sc) return null;
+        return {
+          val: sc.decode_tps.mean,
+          tip: `<strong>${ctx} @ C=${c}</strong><br>Mean Decode: ${fmtNum(sc.decode_tps.mean, 1)} tok/s<br>P50: ${fmtNum(sc.decode_tps.p50, 1)} · Min/Max: ${fmtNum(sc.decode_tps.min, 1)} / ${fmtNum(sc.decode_tps.max, 1)}<br>Retention: ${fmtNum(sc.decode_retention_pct, 1)}%`
+        };
+      })
+    }));
+    renderLineChart("chart-decode", "legend-decode", {
+      labels: contexts,
+      series: decodeSeries,
+      formatTick: v => fmtNum(v, 0)
+    });
+
+    // 3. Prefill Speed vs Context
+    const prefillSeries = concs.map((c, idx) => ({
+      label: "Concurrency " + c,
+      color: COLORS[(idx + 2) % COLORS.length],
+      values: contexts.map(ctx => {
+        const sc = findScenario(ctx, c);
+        if (!sc) return null;
+        return {
+          val: sc.prefill_tps.mean,
+          tip: `<strong>${ctx} @ C=${c}</strong><br>Prefill: ${fmtNum(sc.prefill_tps.mean, 0)} tok/s<br>Prompt Tokens: ${fmtNum(sc.avg_prompt_tokens, 0)}<br>TTFT Mean: ${fmtMS(sc.ttft_ms.mean)}`
+        };
+      })
+    }));
+    renderGroupedBarChart("chart-prefill", "legend-prefill", {
+      labels: contexts,
+      series: prefillSeries,
+      formatTick: v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : fmtNum(v, 0)
+    });
+
+    // 4. ITL Percentiles (using primary concurrency level)
+    const baseConc = concs[0] || 1;
+    const itlSeries = [
+      { label: "ITL P50", color: "#34d399", pick: s => s.itl_ms.p50 },
+      { label: "ITL P95", color: "#38bdf8", pick: s => s.itl_ms.p95 },
+      { label: "ITL P99", color: "#fbbf24", pick: s => s.itl_ms.p99 },
+      { label: "Max Stall", color: "#f472b6", pick: s => s.max_stall_ms }
+    ].map(spec => ({
+      label: spec.label + (concs.length > 1 ? ` (C=${baseConc})` : ""),
+      color: spec.color,
+      values: contexts.map(ctx => {
+        const sc = findScenario(ctx, baseConc);
+        if (!sc) return null;
+        const val = spec.pick(sc);
+        return {
+          val,
+          tip: `<strong>${ctx} @ C=${baseConc}</strong><br>${spec.label}: ${fmtMS(val)}<br>Mean ITL: ${fmtMS(sc.itl_ms.mean)}`
+        };
+      })
+    }));
+    renderGroupedBarChart("chart-itl", "legend-itl", {
+      labels: contexts,
+      series: itlSeries,
+      formatTick: v => v <= 0 ? "0" : fmtMS(v)
+    });
+
+    // 5. Concurrency Scaling (only rendered if multi-concurrency container exists)
+    if (document.getElementById("chart-concurrency")) {
+      const concLabels = concs.map(c => "C=" + c);
+      const concSeries = contexts.map((ctx, idx) => ({
+        label: ctx,
+        color: COLORS[idx % COLORS.length],
+        values: concs.map(c => {
+          const sc = findScenario(ctx, c);
+          if (!sc) return null;
+          return {
+            val: sc.aggregate_output_tps,
+            tip: `<strong>${ctx} @ C=${c}</strong><br>Aggregate Output: ${fmtNum(sc.aggregate_output_tps, 1)} tok/s<br>Per-Req Decode: ${fmtNum(sc.decode_tps.mean, 1)} tok/s<br>Mean TTFT: ${fmtMS(sc.ttft_ms.mean)}`
+          };
+        })
+      }));
+      renderLineChart("chart-concurrency", "legend-concurrency", {
+        labels: concLabels,
+        series: concSeries,
+        formatTick: v => fmtNum(v, 0) + " t/s"
+      });
+    }
+  }
+
+  // Theme toggle
+  const root = document.documentElement;
+  const savedTheme = localStorage.getItem("llm-bench-theme");
+  if (savedTheme === "light" || savedTheme === "dark") {
+    root.setAttribute("data-theme", savedTheme);
+  }
+  document.getElementById("btn-theme").addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    localStorage.setItem("llm-bench-theme", next);
+  });
+
+  // TTFT Log/Linear toggle
+  const scaleBtn = document.getElementById("btn-ttft-scale");
+  scaleBtn.addEventListener("click", () => {
+    ttftLogScale = !ttftLogScale;
+    scaleBtn.textContent = "TTFT Axis: " + (ttftLogScale ? "Log10" : "Linear");
+    scaleBtn.classList.toggle("active", ttftLogScale);
+    renderAllCharts();
+  });
+
+  // Export JSON
+  document.getElementById("btn-json").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(REPORT, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "llm-bench-" + (REPORT.model || "report").replace(/[^a-zA-Z0-9._-]+/g, "_") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Exported JSON data");
+  });
+
+  // Copy Markdown summary table
+  document.getElementById("btn-md").addEventListener("click", () => {
+    const lines = [
+      `# LLM Inference Benchmark — ${REPORT.model}`,
+      ``,
+      `- **Endpoint:** ${REPORT.endpoint}`,
+      `- **Generated:** ${REPORT.generated_at}`,
+      ``,
+      `| Context | Tier | Conc | Status | Prompt Toks | TTFT Mean | TTFT P95 | Prefill (tok/s) | Decode (tok/s) | Agg. Out (tok/s) | ITL P95 | Max Stall | E2E Mean |`,
+      `| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |`
+    ];
+    for (const s of scenarios) {
+      if (s.successful_requests > 0) {
+        lines.push(`| ${s.context_label} | ${s.context_category} | ${s.concurrency} | ${s.status} | ${Math.round(s.avg_prompt_tokens)} | ${fmtMS(s.ttft_ms.mean)} | ${fmtMS(s.ttft_ms.p95)} | ${Math.round(s.prefill_tps.mean)} | ${s.decode_tps.mean.toFixed(1)} | ${s.aggregate_output_tps.toFixed(1)} | ${fmtMS(s.itl_ms.p95)} | ${fmtMS(s.max_stall_ms)} | ${fmtMS(s.e2e_ms.mean)} |`);
+      } else {
+        lines.push(`| ${s.context_label} | ${s.context_category} | ${s.concurrency} | ${s.status} | — | — | — | — | — | — | — | — | — |`);
+      }
+    }
+    const md = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(md).then(() => showToast("Markdown table copied to clipboard"));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = md;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast("Markdown table copied");
+    }
+  });
+
+  document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+  renderAllCharts();
+})();
+</script>
+</body>
+</html>
